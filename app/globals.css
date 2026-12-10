@@ -1,26 +1,183 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: oklch(0.99 0.002 90);
+  --foreground: oklch(0.21 0.006 286);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.975 0.002 90);
+  --muted: oklch(0.965 0.002 90);
+  --muted-foreground: oklch(0.52 0.012 286);
+  --border: oklch(0.915 0.004 286);
+  --border-strong: oklch(0.86 0.006 286);
+  --input: oklch(0.9 0.004 286);
+  --primary: oklch(0.22 0.006 286);
+  --primary-foreground: oklch(0.985 0 0);
+  --accent: oklch(0.55 0.16 258);
+  --accent-soft: oklch(0.95 0.03 258);
+  --ring: oklch(0.6 0.14 258);
+  --danger: oklch(0.58 0.2 27);
+  --success: oklch(0.6 0.13 155);
+  --warning: oklch(0.72 0.15 75);
+  --radius: 0.5rem;
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -6px rgb(0 0 0 / 0.12);
+}
+
+.dark {
+  --background: oklch(0.17 0.004 286);
+  --foreground: oklch(0.95 0.003 286);
+  --surface: oklch(0.205 0.005 286);
+  --surface-2: oklch(0.225 0.005 286);
+  --muted: oklch(0.25 0.006 286);
+  --muted-foreground: oklch(0.68 0.01 286);
+  --border: oklch(0.29 0.006 286);
+  --border-strong: oklch(0.35 0.008 286);
+  --input: oklch(0.32 0.008 286);
+  --primary: oklch(0.95 0.003 286);
+  --primary-foreground: oklch(0.2 0.006 286);
+  --accent: oklch(0.68 0.14 258);
+  --accent-soft: oklch(0.3 0.05 258);
+  --ring: oklch(0.65 0.13 258);
+  --danger: oklch(0.65 0.19 25);
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -8px rgb(0 0 0 / 0.55);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-ring: var(--ring);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --shadow-pop: var(--shadow-pop);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--accent) 25%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
+/* ─────────── Document editor (Tiptap / ProseMirror) ─────────── */
+.folio-prose {
+  font-size: 16px;
+  line-height: 1.7;
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+}
+.folio-prose .ProseMirror {
+  outline: none;
+  min-height: 50vh;
+  padding-bottom: 30vh;
+}
+.folio-prose > * + *,
+.folio-prose .ProseMirror > * + * {
+  margin-top: 0.75em;
+}
+.folio-prose h1 { font-size: 1.875rem; line-height: 1.25; font-weight: 650; letter-spacing: -0.02em; margin-top: 1.6em; }
+.folio-prose h2 { font-size: 1.4rem; line-height: 1.3; font-weight: 620; letter-spacing: -0.015em; margin-top: 1.4em; }
+.folio-prose h3 { font-size: 1.15rem; line-height: 1.4; font-weight: 600; margin-top: 1.2em; }
+.folio-prose .ProseMirror > :first-child { margin-top: 0; }
+.folio-prose a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.folio-prose ul { list-style: disc; padding-left: 1.4em; }
+.folio-prose ol { list-style: decimal; padding-left: 1.5em; }
+.folio-prose li > p { margin: 0.15em 0; }
+.folio-prose ul[data-type="taskList"] { list-style: none; padding-left: 0.2em; }
+.folio-prose ul[data-type="taskList"] li { display: flex; gap: 0.55em; align-items: flex-start; }
+.folio-prose ul[data-type="taskList"] li > label { margin-top: 0.3em; user-select: none; }
+.folio-prose ul[data-type="taskList"] li > label input { width: 1rem; height: 1rem; accent-color: var(--accent); cursor: pointer; }
+.folio-prose ul[data-type="taskList"] li > div { flex: 1; }
+.folio-prose ul[data-type="taskList"] li[data-checked="true"] > div { color: var(--muted-foreground); text-decoration: line-through; }
+.folio-prose blockquote { border-left: 3px solid var(--border-strong); padding-left: 1em; color: var(--muted-foreground); }
+.folio-prose hr { border: none; border-top: 1px solid var(--border); margin: 2em 0; }
+.folio-prose code { font-family: var(--font-mono); font-size: 0.86em; background: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0.1em 0.35em; }
+.folio-prose pre {
+  font-family: var(--font-mono); font-size: 0.85rem; line-height: 1.6;
+  background: oklch(0.2 0.006 286); color: oklch(0.92 0.004 286);
+  border-radius: var(--radius); padding: 1em 1.2em; overflow-x: auto;
+}
+.folio-prose pre code { background: none; border: 0; padding: 0; color: inherit; font-size: inherit; }
+.folio-prose table { border-collapse: collapse; width: 100%; table-layout: fixed; margin: 1em 0; overflow: hidden; }
+.folio-prose th, .folio-prose td { border: 1px solid var(--border-strong); padding: 0.4em 0.65em; vertical-align: top; position: relative; min-width: 3em; }
+.folio-prose th { background: var(--surface-2); font-weight: 600; text-align: left; }
+.folio-prose td > p, .folio-prose th > p { margin: 0; }
+.folio-prose .selectedCell::after { content: ""; position: absolute; inset: 0; background: color-mix(in oklch, var(--accent) 14%, transparent); pointer-events: none; }
+.folio-prose .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 4px; background: var(--accent); pointer-events: none; }
+.folio-prose.resize-cursor { cursor: col-resize; }
+.folio-prose .tableWrapper { overflow-x: auto; }
+.folio-prose p.is-editor-empty:first-child::before,
+.folio-prose .is-empty::before {
+  content: attr(data-placeholder); color: var(--muted-foreground); opacity: 0.6; float: left; height: 0; pointer-events: none;
+}
+.folio-prose figure.folio-figure { margin: 1.25em 0; display: flex; flex-direction: column; }
+.folio-prose figure.folio-figure[data-align="left"] { align-items: flex-start; }
+.folio-prose figure.folio-figure[data-align="center"] { align-items: center; }
+.folio-prose figure.folio-figure[data-align="right"] { align-items: flex-end; }
+.folio-prose figure.folio-figure img { max-width: 100%; height: auto; border-radius: 6px; display: block; }
+.folio-prose figure.folio-figure figcaption { font-size: 0.85rem; color: var(--muted-foreground); margin-top: 0.5em; text-align: center; }
+
+/* highlight.js — muted, theme-neutral palette for code blocks */
+.folio-prose .hljs-comment, .folio-prose .hljs-quote { color: #8b8f98; font-style: italic; }
+.folio-prose .hljs-keyword, .folio-prose .hljs-selector-tag, .folio-prose .hljs-built_in { color: #c7a1f0; }
+.folio-prose .hljs-string, .folio-prose .hljs-attr, .folio-prose .hljs-template-tag { color: #a5d6a7; }
+.folio-prose .hljs-number, .folio-prose .hljs-literal { color: #f6c177; }
+.folio-prose .hljs-title, .folio-prose .hljs-function, .folio-prose .hljs-section { color: #8ec5ff; }
+.folio-prose .hljs-type, .folio-prose .hljs-class { color: #f2a7b9; }
+.folio-prose .hljs-variable, .folio-prose .hljs-params { color: #e6e6e6; }
+.folio-prose .hljs-meta { color: #9ccfd8; }
+
+/* ─────────── Canvas: Excalidraw host ─────────── */
+.folio-canvas .excalidraw {
+  --color-primary: var(--accent);
+  --color-primary-darker: var(--accent);
+  --color-primary-darkest: var(--accent);
+  --ui-font: var(--font-sans);
+}
+/* We provide our own left tool rail; hide Excalidraw's top shape toolbar and main menu. */
+.folio-canvas .excalidraw .App-toolbar-container,
+.folio-canvas .excalidraw .App-toolbar,
+.folio-canvas .excalidraw .main-menu-trigger,
+.folio-canvas .excalidraw .help-icon,
+.folio-canvas .excalidraw .welcome-screen-center,
+.folio-canvas .excalidraw .HintViewer { display: none !important; }
+.folio-canvas-viewer .excalidraw .layer-ui__wrapper__top-right,
+.folio-canvas-viewer .excalidraw .main-menu-trigger { display: none !important; }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+  .folio-prose pre { white-space: pre-wrap; }
 }

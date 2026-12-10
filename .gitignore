@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+public/excalidraw-assets/
+.data/
+.env
+.env*.local
+test-results/
+playwright-report/

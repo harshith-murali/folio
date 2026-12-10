@@ -1,0 +1,292 @@
+// Folio — database schema
+// Rust-free Prisma Client (query compiler + node-postgres driver adapter).
+
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────── Auth (Better Auth) ───────────────────────────────
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+
+  workspaces     Workspace[]       @relation("WorkspaceOwner")
+  memberships    WorkspaceMember[]
+  items          Item[]            @relation("ItemOwner")
+  folders        Folder[]
+  favorites      Favorite[]
+  attachments    Attachment[]
+  shareLinks     ShareLink[]
+  versions       ItemVersion[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ─────────────────────────────── Workspace ───────────────────────────────
+
+model Workspace {
+  id        String            @id @default(cuid())
+  name      String
+  ownerId   String
+  owner     User              @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  personal  Boolean           @default(true)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  members   WorkspaceMember[]
+  folders   Folder[]
+  items     Item[]
+
+  @@index([ownerId])
+}
+
+enum MemberRole {
+  OWNER
+  EDITOR
+  VIEWER
+}
+
+/// Prepared for future collaboration ("Shared with me"). Personal workspaces have only the owner.
+model WorkspaceMember {
+  workspaceId String
+  userId      String
+  role        MemberRole @default(VIEWER)
+  createdAt   DateTime   @default(now())
+  workspace   Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, userId])
+  @@index([userId])
+}
+
+model Folder {
+  id          String    @id @default(cuid())
+  name        String
+  workspaceId String
+  ownerId     String
+  parentId    String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner       User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  parent      Folder?   @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children    Folder[]  @relation("FolderTree")
+  items       Item[]
+
+  @@index([workspaceId, name])
+  @@index([ownerId])
+}
+
+// ─────────────────────────────── Content ───────────────────────────────
+
+enum ItemKind {
+  CANVAS
+  DOCUMENT
+}
+
+/// A canvas or a document. `content` holds the serialized Excalidraw scene (canvas)
+/// or the Tiptap/ProseMirror JSON (document). Image binaries never live here — only
+/// attachment references.
+model Item {
+  id           String    @id @default(cuid())
+  kind         ItemKind
+  title        String    @default("Untitled")
+  workspaceId  String
+  ownerId      String
+  folderId     String?
+  content      Json      @default("{}")
+  /// Optimistic-concurrency counter, incremented on every content save.
+  version      Int       @default(1)
+  /// Short plain-text preview (documents) for dashboard cards and search.
+  excerpt      String    @default("")
+  thumbnailId  String?
+  contentSize  Int       @default(0)
+  lastEditedAt DateTime  @default(now())
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  workspace   Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner       User            @relation("ItemOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  folder      Folder?         @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  thumbnail   Attachment?     @relation("ItemThumbnail", fields: [thumbnailId], references: [id], onDelete: SetNull)
+  favorites   Favorite[]
+  shareLinks  ShareLink[]
+  versions    ItemVersion[]
+  attachments AttachmentRef[]
+
+  @@index([ownerId, deletedAt, lastEditedAt(sort: Desc)])
+  @@index([ownerId, kind, deletedAt])
+  @@index([folderId])
+  @@index([workspaceId])
+}
+
+model Favorite {
+  userId    String
+  itemId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@id([userId, itemId])
+  @@index([itemId])
+}
+
+enum VersionReason {
+  AUTO
+  MANUAL
+  RESTORE
+}
+
+model ItemVersion {
+  id            String        @id @default(cuid())
+  itemId        String
+  /// Item.version at the moment this snapshot was taken.
+  version       Int
+  title         String
+  content       Json
+  /// Attachments referenced by this snapshot (kept alive while the version exists).
+  attachmentIds String[]
+  reason        VersionReason @default(AUTO)
+  createdById   String
+  createdAt     DateTime      @default(now())
+  item          Item          @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  createdBy     User          @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([itemId, createdAt(sort: Desc)])
+}
+
+// ─────────────────────────────── Sharing ───────────────────────────────
+
+enum SharePermission {
+  VIEW
+  EDIT // reserved for the collaboration release
+}
+
+model ShareLink {
+  id             String          @id @default(cuid())
+  /// 32 bytes of CSPRNG output, base64url — the only identifier exposed publicly.
+  token          String          @unique
+  itemId         String
+  createdById    String
+  permission     SharePermission @default(VIEW)
+  enabled        Boolean         @default(true)
+  revokedAt      DateTime?
+  expiresAt      DateTime?
+  lastAccessedAt DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  item           Item            @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  createdBy      User            @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([itemId])
+}
+
+// ─────────────────────────────── Files ───────────────────────────────
+
+enum AttachmentStatus {
+  READY
+  DELETED
+}
+
+enum AttachmentPurpose {
+  IMAGE
+  THUMBNAIL
+}
+
+/// Metadata for a binary stored in object storage (Vercel Blob / R2 / local disk).
+model Attachment {
+  id         String            @id @default(cuid())
+  ownerId    String
+  /// Item the file was first uploaded into (informational; references live in AttachmentRef).
+  originItemId String?
+  storageKey String            @unique
+  mimeType   String
+  size       Int
+  width      Int?
+  height     Int?
+  sha256     String
+  purpose    AttachmentPurpose @default(IMAGE)
+  status     AttachmentStatus  @default(READY)
+  createdAt  DateTime          @default(now())
+  deletedAt  DateTime?
+  owner      User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  refs       AttachmentRef[]
+  thumbnailOf Item[]           @relation("ItemThumbnail")
+
+  @@index([ownerId, sha256])
+  @@index([status, createdAt])
+}
+
+/// Which items (current content or retained versions) reference which attachments.
+/// An attachment with no refs (and no thumbnail use) is eligible for cleanup.
+model AttachmentRef {
+  attachmentId String
+  itemId       String
+  createdAt    DateTime   @default(now())
+  attachment   Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+  item         Item       @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@id([attachmentId, itemId])
+  @@index([itemId])
+}
