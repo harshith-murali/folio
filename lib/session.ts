@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { HttpError } from "@/lib/http";
+import { requireEmailVerification } from "@/lib/env";
 
 export type CurrentUser = { id: string; name: string; email: string; emailVerified: boolean };
 
@@ -13,7 +14,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) return null;
   const { id, name, email, emailVerified } = session.user;
-  if (!emailVerified) return null;
+  if (!emailVerified && requireEmailVerification()) return null;
   return { id, name, email, emailVerified };
 });
 

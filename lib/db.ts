@@ -1,12 +1,13 @@
 import "server-only";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { databaseUrl } from "@/lib/env";
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 function createClient() {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) throw new Error("DATABASE_URL is not set");
+  const connectionString = databaseUrl();
+  if (!connectionString) throw new Error("DATABASE_URL (or the Supabase/Vercel POSTGRES_URL) is not set");
   const adapter = new PrismaPg({
     connectionString,
     // Serverless-friendly pool: few connections per instance.

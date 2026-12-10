@@ -4,6 +4,12 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { db } from "@/lib/db";
 import { resetPasswordEmail, sendMail, verificationEmail } from "@/lib/email";
+import { appUrl, authSecret, requireEmailVerification, trustedOrigins } from "@/lib/env";
+
+const verify = requireEmailVerification();
+if (!verify) {
+  console.warn("[auth] No email provider configured (RESEND_API_KEY): email verification is not enforced.");
+}
 
 /**
  * Email + password authentication only. Social/OAuth providers can be added later through
@@ -11,15 +17,16 @@ import { resetPasswordEmail, sendMail, verificationEmail } from "@/lib/email";
  */
 export const auth = betterAuth({
   appName: "Folio",
-  baseURL: process.env.BETTER_AUTH_URL ?? process.env.APP_URL,
-  secret: process.env.BETTER_AUTH_SECRET,
+  baseURL: appUrl(),
+  secret: authSecret(),
+  trustedOrigins: trustedOrigins(),
   database: prismaAdapter(db, { provider: "postgresql" }),
   emailAndPassword: {
     enabled: true,
-    requireEmailVerification: true,
+    requireEmailVerification: verify,
     minPasswordLength: 8,
     maxPasswordLength: 128,
-    autoSignIn: false,
+    autoSignIn: !verify,
     revokeSessionsOnPasswordReset: true,
     resetPasswordTokenExpiresIn: 60 * 60,
     sendResetPassword: async ({ user, url }) => {
@@ -27,8 +34,8 @@ export const auth = betterAuth({
     },
   },
   emailVerification: {
-    sendOnSignUp: true,
-    sendOnSignIn: true,
+    sendOnSignUp: verify,
+    sendOnSignIn: verify,
     autoSignInAfterVerification: true,
     expiresIn: 60 * 60,
     sendVerificationEmail: async ({ user, url }) => {
@@ -54,7 +61,7 @@ export const auth = betterAuth({
     },
   },
   advanced: {
-    useSecureCookies: process.env.NODE_ENV === "production" && !process.env.APP_URL?.startsWith("http://"),
+    useSecureCookies: process.env.NODE_ENV === "production" && !appUrl()?.startsWith("http://"),
   },
   plugins: [nextCookies()],
 });

@@ -21,7 +21,7 @@ export function SignUpForm() {
     if (password.length < 8) return setError("Use at least 8 characters for your password.");
     setPending(true);
     setError(null);
-    const { error } = await authClient.signUp.email({ name: name.trim() || email.split("@")[0], email, password, callbackURL: "/home" });
+    const { data, error } = await authClient.signUp.email({ name: name.trim() || email.split("@")[0], email, password, callbackURL: "/home" });
     setPending(false);
     if (error) {
       setError(
@@ -33,7 +33,13 @@ export function SignUpForm() {
       );
       return;
     }
-    router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+    // Signed in straight away when the deployment doesn't enforce email verification.
+    if (data?.token) {
+      router.replace("/home");
+      router.refresh();
+    } else {
+      router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+    }
   }
 
   return (
