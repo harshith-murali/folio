@@ -1,9 +1,21 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run vercel-build",
-  "crons": [{ "path": "/api/cron/cleanup", "schedule": "17 3 * * *" }],
+  "crons": [
+    {
+      "path": "/api/cron/cleanup",
+      "schedule": "17 3 * * *"
+    }
+  ],
   "functions": {
-    "app/api/uploads/route.ts": { "maxDuration": 30 },
-    "app/api/items/[id]/content/route.ts": { "maxDuration": 15 }
-  }
+    "app/api/uploads/route.ts": {
+      "maxDuration": 30
+    },
+    "app/api/items/[id]/content/route.ts": {
+      "maxDuration": 15
+    }
+  },
+  "regions": [
+    "bom1"
+  ]
 }
