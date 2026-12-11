@@ -126,6 +126,8 @@ function sceneVersion(elements: readonly El[]) {
 
 const PERSISTED_APPSTATE = ["viewBackgroundColor", "gridSize", "gridStep", "gridModeEnabled", "objectsSnapModeEnabled", "scrollX", "scrollY", "zoom"] as const;
 
+const THUMBNAIL_INTERVAL_MS = 5 * 60 * 1000;
+
 export type CanvasItem = { id: string; title: string; content: CanvasContent; version: number; lastEditedAt: string; favorite: boolean };
 
 export function CanvasEditor({ item }: { item: CanvasItem }) {
@@ -160,6 +162,8 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
   const knownIds = React.useRef(new Set<string>());
   const lastThumb = React.useRef(0);
   const thumbDirty = React.useRef(false);
+  // Latest scene seen in onChange; Excalidraw clears its own scene before our unmount cleanup runs.
+  const lastScene = React.useRef<{ elements: readonly unknown[]; appState: AppState; files: BinaryFiles } | null>(null);
   const imageInput = React.useRef<HTMLInputElement>(null);
   const importInput = React.useRef<HTMLInputElement>(null);
 
@@ -181,19 +185,23 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
     return { type: "folio/canvas", version: 1, elements: elements as unknown as Record<string, unknown>[], appState, files };
   }, []);
 
-  const makeThumbnail = React.useCallback(async () => {
-    const a = apiRef.current;
-    if (!a || Date.now() - lastThumb.current < 15_000 || !thumbDirty.current) return;
+  // Each thumbnail is an object-storage write. Free storage tiers allow only a few thousand writes a
+  // month, so refresh at most every 5 minutes while editing, plus once when the editor closes.
+  const makeThumbnail = React.useCallback(async (force = false) => {
+    const scene = lastScene.current;
+    if (!scene || !thumbDirty.current) return;
+    if (!force && lastThumb.current && Date.now() - lastThumb.current < THUMBNAIL_INTERVAL_MS) return;
     lastThumb.current = Date.now();
     thumbDirty.current = false;
+    const { appState, files } = scene;
+    const elements = (scene.elements as readonly El[]).filter((e) => !e.isDeleted);
+    if (!elements.length) return;
     try {
       const { exportToBlob } = await lib();
-      const elements = a.getSceneElements();
-      if (!elements.length) return;
       const blob = await exportToBlob({
         elements,
-        files: a.getFiles(),
-        appState: { ...a.getAppState(), exportBackground: true, exportWithDarkMode: false, viewBackgroundColor: "#ffffff" },
+        files,
+        appState: { ...appState, exportBackground: true, exportWithDarkMode: false, viewBackgroundColor: "#ffffff" },
         mimeType: "image/png",
         maxWidthOrHeight: 640,
         exportPadding: 16,
@@ -217,6 +225,8 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
     onSaved: () => void makeThumbnail(),
   });
   const { markDirty } = autosave;
+
+  React.useEffect(() => () => void makeThumbnail(true), [makeThumbnail]);
 
   // ───────────── Image uploads ─────────────
   const startUpload = React.useCallback(
@@ -295,6 +305,7 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
   const onChange = React.useCallback(
     (elements: readonly unknown[], appState: AppState, files: BinaryFiles) => {
       const els = elements as readonly El[];
+      lastScene.current = { elements, appState, files };
       const at = appState.activeTool.type;
       setZoom((z) => (z === appState.zoom.value ? z : appState.zoom.value));
 
