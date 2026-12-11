@@ -44,6 +44,25 @@ export function appUrl(): string | undefined {
 }
 
 /** Origins allowed to call the auth API (production domain + this deployment's URL). */
+/**
+ * The origin the request was actually served from. Trusting it is a same-origin check: a browser
+ * always sends the real host, so a page on another site can't make its requests look like ours.
+ * This keeps sign-in working when the project's domain changes, before the next deploy.
+ */
+export function requestOrigin(request?: Request): string | undefined {
+  if (!request) return undefined;
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (host) {
+    const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || new URL(request.url).protocol.replace(":", "");
+    return `${proto}://${host.split(",")[0].trim()}`;
+  }
+  try {
+    return new URL(request.url).origin;
+  } catch {
+    return undefined;
+  }
+}
+
 export function trustedOrigins(): string[] {
   const out = new Set<string>();
   const add = (v?: string) => v && out.add(v.startsWith("http") ? v.replace(/\/$/, "") : `https://${v}`);

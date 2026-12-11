@@ -5,7 +5,7 @@ import { nextCookies } from "better-auth/next-js";
 import { haveIBeenPwned } from "better-auth/plugins";
 import { db } from "@/lib/db";
 import { resetPasswordEmail, sendMail, verificationEmail } from "@/lib/email";
-import { appUrl, authSecret, requireEmailVerification, trustedOrigins } from "@/lib/env";
+import { appUrl, authSecret, requestOrigin, requireEmailVerification, trustedOrigins } from "@/lib/env";
 import { storage } from "@/lib/storage";
 
 const verify = requireEmailVerification();
@@ -21,7 +21,11 @@ export const auth = betterAuth({
   appName: "Folio",
   baseURL: appUrl(),
   secret: authSecret(),
-  trustedOrigins: trustedOrigins(),
+  // Configured origins plus the one this request was served from (see requestOrigin).
+  trustedOrigins: async (request) => {
+    const own = requestOrigin(request);
+    return own ? [...trustedOrigins(), own] : trustedOrigins();
+  },
   database: prismaAdapter(db, { provider: "postgresql" }),
   emailAndPassword: {
     enabled: true,
