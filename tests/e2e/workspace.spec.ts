@@ -238,7 +238,7 @@ test.describe("workspace", () => {
     await card("Team handbook (copy)").getByTestId("item-actions").click();
     await page.getByRole("menuitem", { name: "Move to", exact: true }).click();
     await page.getByRole("menuitem", { name: "Infra", exact: true }).click();
-    await page.getByRole("link", { name: /Infra/ }).click();
+    await page.getByRole("link", { name: /^Infra\b/ }).click();
     await expect(page.getByTestId("page-title")).toHaveText("Infra");
     await expect(card("Team handbook (copy)")).toBeVisible();
 

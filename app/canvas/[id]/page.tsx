@@ -1,10 +1,14 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { requirePageUser } from "@/lib/session";
 import { db } from "@/lib/db";
 import { emptyCanvas, type CanvasContent } from "@/lib/content";
 import { CanvasEditorLoader } from "@/features/canvas/canvas-editor-loader";
 import { TrashedNotice } from "@/features/editor/trashed-notice";
+
+// The canvas zooms itself; letting the browser zoom the page as well makes a two-finger pinch
+// zoom the whole interface (header and tool rail included) instead of the drawing.
+export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 1, userScalable: false };
 
 type Props = { params: Promise<{ id: string }> };
 

@@ -166,13 +166,16 @@
   --color-primary-darkest: var(--accent);
   --ui-font: var(--font-sans);
 }
-/* We provide our own left tool rail; hide Excalidraw's top shape toolbar and main menu. */
+/* We provide our own left tool rail; hide Excalidraw's top shape toolbar and main menu. Its phone
+   bottom bar (properties toggle, delete, undo/redo) stays: it's the only place those live on phones. */
 .folio-canvas .excalidraw .App-toolbar-container,
-.folio-canvas .excalidraw .App-toolbar,
 .folio-canvas .excalidraw .main-menu-trigger,
 .folio-canvas .excalidraw .help-icon,
 .folio-canvas .excalidraw .welcome-screen-center,
 .folio-canvas .excalidraw .HintViewer { display: none !important; }
+/* Properties panel: room for our close button, and fully hidden while closed. */
+.folio-canvas .excalidraw .selected-shape-actions { position: relative; }
+.folio-canvas.folio-props-hidden .excalidraw .selected-shape-actions > .App-menu__left { display: none; }
 .folio-canvas-viewer .excalidraw .layer-ui__wrapper__top-right,
 .folio-canvas-viewer .excalidraw .main-menu-trigger { display: none !important; }
 

@@ -83,11 +83,11 @@ export function SaveIndicator({
       </>
     ) : status === "saving" ? (
       <>
-        <Spinner className="size-3" /> Saving…
+        <Spinner className="size-3" /> <span className="max-sm:hidden">Saving…</span>
       </>
     ) : status === "dirty" ? (
       <>
-        <span className="size-1.5 rounded-full bg-muted-foreground/60" /> Unsaved changes
+        <span className="size-1.5 rounded-full bg-muted-foreground/60" /> <span className="max-sm:hidden">Unsaved changes</span>
       </>
     ) : status === "offline" ? (
       <>
@@ -103,7 +103,7 @@ export function SaveIndicator({
       </>
     ) : (
       <>
-        <Check className="size-3.5 text-success" /> Saved {formatRelative(lastSavedAt)}
+        <Check className="size-3.5 text-success" /> <span className="max-sm:hidden">Saved {formatRelative(lastSavedAt)}</span>
       </>
     );
   return (

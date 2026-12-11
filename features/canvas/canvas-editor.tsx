@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import {
-  ArrowLeftRight, ArrowRight, Boxes, Circle, Copy, Diamond, Download, Eraser, FileJson, FileUp, Grid3x3, Hand, History, ImageIcon, ImagePlus,
+  ArrowLeftRight, ArrowRight, Boxes, Circle, Copy, Diamond, Download, Eraser, Expand, FileJson, FileUp, Grid3x3, Hand, History, ImageIcon, ImagePlus,
   Magnet, Maximize, Minus, MoreHorizontal, MousePointer2, Pencil, Shapes, Share2, Square, Star, StickyNote,
-  Trash2, Type, Workflow,
+  Shrink, Trash2, Type, Workflow,
 } from "lucide-react";
 import "@excalidraw/excalidraw/index.css";
 import type { ExcalidrawImperativeAPI, AppState, BinaryFiles, BinaryFileData } from "@excalidraw/excalidraw/types";
@@ -27,6 +27,9 @@ import { NOT_READY, clearBackup, readBackup, useAutosave, type LocalBackup } fro
 import { DiagramDialog } from "@/features/canvas/diagram-dialog";
 import { SHAPE_DRAG_TYPE, ShapeLibraryPanel } from "@/features/canvas/shape-library-panel";
 import { SHAPE_LIBRARY, finalizeShape } from "@/features/canvas/shape-library";
+import { CanvasScrollbars } from "@/features/canvas/canvas-scrollbars";
+import { PropertiesToggle, usePropertiesHidden } from "@/features/canvas/properties-toggle";
+import { useFullscreen } from "@/features/canvas/use-fullscreen";
 
 if (typeof window !== "undefined") {
   // Fonts are self-hosted under /public/excalidraw-assets (copied on install).
@@ -148,6 +151,9 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
   const [historyOpen, setHistoryOpen] = React.useState(false);
   const [diagramOpen, setDiagramOpen] = React.useState(false);
   const [libraryOpen, setLibraryOpen] = React.useState(false);
+  const [propsHidden, setPropsHidden] = usePropertiesHidden();
+  const [hostEl, setHostEl] = React.useState<HTMLDivElement | null>(null);
+  const fullscreen = useFullscreen();
   const lastInsert = React.useRef<{ base: { x: number; y: number }; n: number } | null>(null);
   const [loadingFiles, setLoadingFiles] = React.useState(Object.keys(item.content.files ?? {}).length > 0);
   const [recovery, setRecovery] = React.useState<LocalBackup | null>(null);
@@ -638,8 +644,8 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
   );
 
   return (
-    <div className="flex h-dvh flex-col bg-background">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-2">
+    <div className="flex h-dvh touch-pan-x touch-pan-y flex-col bg-background">
+      <header className="flex h-12 shrink-0 items-center gap-1 border-b border-border bg-surface px-2 sm:gap-2">
         <BackLink />
         <TitleInput
           value={title}
@@ -660,6 +666,13 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
           uploading={uploads.filter((u) => !u.error).length}
         />
         <div className="ml-auto flex items-center gap-1">
+          {fullscreen.supported ? (
+            <Tip label={fullscreen.active ? "Exit full screen" : "Full screen"}>
+              <Button variant="ghost" size="icon-sm" aria-label={fullscreen.active ? "Exit full screen" : "Full screen"} aria-pressed={fullscreen.active} onClick={fullscreen.toggle} data-testid="fullscreen-toggle">
+                {fullscreen.active ? <Shrink /> : <Expand />}
+              </Button>
+            </Tip>
+          ) : null}
           <Tip label="Zoom to fit" shortcut="⇧1">
             <Button variant="ghost" size="icon-sm" aria-label="Zoom to fit" onClick={() => excalidraw?.scrollToContent(undefined, { fitToContent: true, animate: true })}>
               <Maximize />
@@ -667,7 +680,7 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
           </Tip>
           <Tip label="Reset zoom" shortcut="⇧0">
             <button
-              className="h-7 min-w-12 rounded-md px-1.5 text-[12px] tabular-nums text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="h-7 min-w-12 rounded-md px-1.5 text-[12px] tabular-nums text-muted-foreground hover:bg-muted hover:text-foreground max-sm:hidden"
               onClick={() => excalidraw?.updateScene({ appState: { zoom: { value: 1 as never } } })}
               data-testid="zoom-level"
             >
@@ -675,14 +688,14 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
             </button>
           </Tip>
           <Tip label={favorite ? "Unfavorite" : "Favorite"}>
-            <Button variant="ghost" size="icon-sm" onClick={toggleFavorite} aria-label="Favorite">
+            <Button variant="ghost" size="icon-sm" onClick={toggleFavorite} aria-label="Favorite" className="max-sm:hidden">
               <Star className={cn(favorite && "fill-warning text-warning")} />
             </Button>
           </Tip>
           <Menu>
             <MenuTrigger asChild>
-              <Button variant="ghost" size="sm" data-testid="export-menu">
-                <Download /> Export
+              <Button variant="ghost" size="sm" data-testid="export-menu" aria-label="Export">
+                <Download /> <span className="max-sm:hidden">Export</span>
               </Button>
             </MenuTrigger>
             <MenuContent align="end" className="w-52">
@@ -708,7 +721,7 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
             </MenuContent>
           </Menu>
           <Button variant="primary" size="sm" onClick={() => setShareOpen(true)} data-testid="share-button">
-            <Share2 /> Share
+            <Share2 /> <span className="max-sm:hidden">Share</span>
           </Button>
           <Menu>
             <MenuTrigger asChild>
@@ -795,7 +808,7 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
           </Tip>
         </nav>
 
-        <div className="folio-canvas relative min-w-0 flex-1" onDropCapture={onDropCapture} data-testid="canvas-host">
+        <div ref={setHostEl} className={cn("folio-canvas relative min-w-0 flex-1", propsHidden && "folio-props-hidden")} onDropCapture={onDropCapture} data-testid="canvas-host">
           <Excalidraw
             excalidrawAPI={onApi}
             initialData={initialData}
@@ -809,6 +822,8 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
             }}
             autoFocus
           />
+          <CanvasScrollbars api={excalidraw} />
+          <PropertiesToggle host={hostEl} hidden={propsHidden} onHiddenChange={setPropsHidden} />
           <div className="pointer-events-none absolute bottom-16 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-2">
             {recovery ? (
               <RecoveryBanner
