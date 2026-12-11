@@ -11,7 +11,21 @@ if [ -z "$MIGRATE_URL" ]; then
 fi
 
 npx prisma generate
-# node-postgres + managed Postgres SSL: libpq semantics; drop Prisma-only params.
-export DATABASE_URL="$(node -e 'const u=new URL(process.argv[1]);u.searchParams.delete("pgbouncer");u.searchParams.delete("supa");const m=u.searchParams.get("sslmode");if(m&&m!=="disable"&&m!=="verify-full"&&!u.searchParams.has("uselibpqcompat"))u.searchParams.set("uselibpqcompat","true");console.log(u.toString())' "$MIGRATE_URL")"
-node scripts/migrate.mjs
+
+normalize() {
+  node -e 'const u=new URL(process.argv[1]);u.searchParams.delete("pgbouncer");u.searchParams.delete("supa");const m=u.searchParams.get("sslmode");if(m&&m!=="disable"&&m!=="verify-full"&&!u.searchParams.has("uselibpqcompat"))u.searchParams.set("uselibpqcompat","true");console.log(u.toString())' "$1"
+}
+
+# Prefer the direct/session connection for DDL; fall back to the pooled URL (e.g. when the direct
+# host is IPv6-only, which Vercel's build machines can't reach).
+POOLED_URL="${DATABASE_URL:-${POSTGRES_URL:-}}"
+if ! DATABASE_URL="$(normalize "$MIGRATE_URL")" node scripts/migrate.mjs; then
+  if [ -n "$POOLED_URL" ] && [ "$POOLED_URL" != "$MIGRATE_URL" ]; then
+    echo "Direct connection failed; retrying migrations through the pooled connection"
+    DATABASE_URL="$(normalize "$POOLED_URL")" node scripts/migrate.mjs
+  else
+    exit 1
+  fi
+fi
+
 npx next build
