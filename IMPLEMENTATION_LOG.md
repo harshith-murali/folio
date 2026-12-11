@@ -9,6 +9,9 @@
 - Document editor: Tiptap 3, figure node (resize/align/caption/alt/replace), slash menu, paste/drop/upload, exports.
 - Sharing: 256-bit tokens, view-only viewers, per-request image authorization with ETag revalidation.
 
+- Shape library (canvas): 62 hand-built, license-clean shapes in four groups — UML/LLD (class, interface, abstract, enum, object, actor, use case, boundary, package, component, deployment node, note, lifeline, activation, messages, state/activity nodes, ER entity), relations (association, inheritance, realization, dependency, aggregation, composition, ER crow's-foot, data flow, async), HLD architecture (databases, cache, queue, server, microservice, serverless, load balancer, API gateway, CDN, internet, cloud, object storage, firewall, router, switch, DNS, search, region/VPC) and end devices. Searchable panel, click or drag to insert; each shape is one editable group.
+- Auth hardening: rate-limit counters in Postgres (shared across serverless instances), breached-password check (Have I Been Pwned k-anonymity) in production, account deletion (password + typed confirmation, removes stored files), SMTP email support alongside Resend.
+
 ## Bugs found by testing and fixed
 - Circle tool didn't square ellipses (tool state reset ran before the check).
 - Server page imported a client helper (`itemHref`) → moved to `lib/routes.ts`.

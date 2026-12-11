@@ -33,6 +33,19 @@ export function SettingsForms({
   const [current, setCurrent] = React.useState("");
   const [next, setNext] = React.useState("");
   const [busy, setBusy] = React.useState<string | null>(null);
+  const [deletePw, setDeletePw] = React.useState("");
+  const [confirmText, setConfirmText] = React.useState("");
+
+  async function deleteAccount(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy("delete");
+    const { error } = await authClient.deleteUser({ password: deletePw, callbackURL: "/" });
+    setBusy(null);
+    if (error) return toast.error(error.status === 400 || error.code === "INVALID_PASSWORD" ? "Password is incorrect" : (error.message ?? "Could not delete the account"));
+    toast.success("Your account and all its content were deleted");
+    router.replace("/");
+    router.refresh();
+  }
 
   async function saveName(e: React.FormEvent) {
     e.preventDefault();
@@ -50,7 +63,15 @@ export function SettingsForms({
     setBusy("pw");
     const { error } = await authClient.changePassword({ currentPassword: current, newPassword: next, revokeOtherSessions: true });
     setBusy(null);
-    if (error) return toast.error(error.status === 400 ? "Current password is incorrect" : (error.message ?? "Could not change password"));
+    if (error) {
+      return toast.error(
+        error.code === "PASSWORD_COMPROMISED"
+          ? (error.message ?? "That password appeared in a data breach")
+          : error.status === 400 || error.code === "INVALID_PASSWORD"
+            ? "Current password is incorrect"
+            : (error.message ?? "Could not change password"),
+      );
+    }
     setCurrent("");
     setNext("");
     toast.success("Password changed", { description: "Other devices were signed out." });
@@ -121,6 +142,24 @@ export function SettingsForms({
             </div>
           ))}
         </dl>
+      </Section>
+
+      <Section title="Danger zone" description="Permanently deletes your account, every canvas and document, uploaded images and share links. This can't be undone.">
+        <form onSubmit={deleteAccount} className="space-y-4" data-testid="delete-account-form">
+          <label className="block space-y-1.5">
+            <span className="text-[13px] font-medium">Password</span>
+            <Input type="password" autoComplete="current-password" value={deletePw} onChange={(e) => setDeletePw(e.target.value)} required />
+          </label>
+          <label className="block space-y-1.5">
+            <span className="text-[13px] font-medium">
+              Type <span className="font-mono">delete my account</span> to confirm
+            </span>
+            <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />
+          </label>
+          <Button type="submit" variant="danger" disabled={busy === "delete" || confirmText.trim().toLowerCase() !== "delete my account" || !deletePw}>
+            Delete account
+          </Button>
+        </form>
       </Section>
 
       <Section title="Sessions">

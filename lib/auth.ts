@@ -2,9 +2,11 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
+import { haveIBeenPwned } from "better-auth/plugins";
 import { db } from "@/lib/db";
 import { resetPasswordEmail, sendMail, verificationEmail } from "@/lib/email";
 import { appUrl, authSecret, requireEmailVerification, trustedOrigins } from "@/lib/env";
+import { storage } from "@/lib/storage";
 
 const verify = requireEmailVerification();
 if (!verify) {
@@ -49,8 +51,20 @@ export const auth = betterAuth({
     // "sign out other devices" take effect immediately.
     cookieCache: { enabled: false },
   },
+  user: {
+    deleteUser: {
+      enabled: true,
+      // Remove the user's files from object storage; database rows cascade with the user.
+      beforeDelete: async (user) => {
+        const files = await db.attachment.findMany({ where: { ownerId: user.id }, select: { storageKey: true } });
+        await Promise.allSettled(files.map((f) => storage().delete(f.storageKey)));
+      },
+    },
+  },
   rateLimit: {
     enabled: process.env.NODE_ENV === "production" && process.env.DISABLE_RATE_LIMIT !== "1",
+    // Stored in Postgres so limits hold across serverless instances.
+    storage: "database",
     window: 60,
     max: 100,
     customRules: {
@@ -58,12 +72,21 @@ export const auth = betterAuth({
       "/sign-up/email": { window: 60, max: 5 },
       "/request-password-reset": { window: 60, max: 5 },
       "/send-verification-email": { window: 60, max: 5 },
+      "/change-password": { window: 60, max: 5 },
+      "/delete-user": { window: 60, max: 5 },
     },
   },
   advanced: {
     useSecureCookies: process.env.NODE_ENV === "production" && !appUrl()?.startsWith("http://"),
   },
-  plugins: [nextCookies()],
+  plugins: [
+    // Rejects passwords found in known breaches (k-anonymity: only 5 hash characters leave the server).
+    haveIBeenPwned({
+      enabled: process.env.NODE_ENV === "production" && process.env.DISABLE_PWNED_CHECK !== "1",
+      customPasswordCompromisedMessage: "This password has appeared in a data breach. Please choose a different one.",
+    }),
+    nextCookies(),
+  ],
 });
 
 export type AuthSession = typeof auth.$Infer.Session;

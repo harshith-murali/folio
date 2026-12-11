@@ -9,10 +9,41 @@ const MAILBOX_FILE = path.join(process.cwd(), ".data", "dev-mail.jsonl");
 
 /** True when the local dev mailbox (/dev/mailbox) is enabled. Never on in production unless explicitly set. */
 export function devMailboxEnabled() {
-  return process.env.DEV_MAILBOX === "1" || (process.env.NODE_ENV !== "production" && !process.env.RESEND_API_KEY);
+  return (
+    process.env.DEV_MAILBOX === "1" ||
+    (process.env.NODE_ENV !== "production" && !process.env.RESEND_API_KEY && !process.env.SMTP_HOST)
+  );
+}
+
+function smtpConfigured() {
+  return !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD);
+}
+
+let transport: import("nodemailer").Transporter | null = null;
+async function smtp() {
+  if (transport) return transport;
+  const nodemailer = await import("nodemailer");
+  const port = Number(process.env.SMTP_PORT ?? 465);
+  transport = nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port,
+    secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === "true" : port === 465,
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD },
+  });
+  return transport;
 }
 
 export async function sendMail(msg: MailMessage) {
+  if (smtpConfigured()) {
+    await (await smtp()).sendMail({
+      from: process.env.EMAIL_FROM ?? `${APP_NAME} <${process.env.SMTP_USER}>`,
+      to: msg.to,
+      subject: msg.subject,
+      html: msg.html,
+      text: msg.text,
+    });
+    return;
+  }
   const key = process.env.RESEND_API_KEY;
   if (key) {
     const res = await fetch("https://api.resend.com/emails", {

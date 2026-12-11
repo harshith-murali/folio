@@ -68,7 +68,7 @@ export function authSecret(): string | undefined {
 }
 
 export function emailProviderConfigured() {
-  return !!process.env.RESEND_API_KEY;
+  return !!process.env.RESEND_API_KEY || !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD);
 }
 
 /**

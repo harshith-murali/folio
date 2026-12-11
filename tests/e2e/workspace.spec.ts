@@ -181,6 +181,31 @@ test.describe("workspace", () => {
     expect(Object.keys(imported.content.files)).toHaveLength(3);
   });
 
+  test("canvas: UML / architecture / device shape library", async () => {
+    const id = await newItem(page, "canvas", "Library check");
+    await page.getByTestId("open-shape-library").click();
+    const panel = page.getByTestId("shape-library");
+    await expect(panel).toBeVisible();
+    for (const [cat, shape] of [["uml", "uml-class"], ["relations", "rel-inheritance"], ["hld", "hld-db"], ["devices", "dev-laptop"]] as const) {
+      await panel.locator(`[data-category=${cat}]`).click();
+      await expect(panel.locator(`[data-shape=${shape}] img`)).toBeVisible();
+      await panel.locator(`[data-shape=${shape}]`).click();
+    }
+    await panel.getByTestId("shape-search").fill("load balancer");
+    await expect(panel.locator("[data-shape]")).toHaveCount(1);
+    await panel.locator("[data-shape=hld-lb]").dragTo(page.getByTestId("canvas-host"), { targetPosition: { x: 260, y: 260 } });
+    await expect
+      .poll(async () => {
+        const s = await fetchJson<{ content: { elements: { groupIds?: string[]; type: string; endArrowhead?: string }[] } }>(page, `/api/items/${id}/content`);
+        return new Set(s.content.elements.flatMap((e) => e.groupIds ?? [])).size;
+      }, { timeout: 20_000 })
+      .toBe(5);
+    const scene = await fetchJson<{ content: { elements: { type: string; endArrowhead?: string; text?: string }[] } }>(page, `/api/items/${id}/content`);
+    expect(scene.content.elements.some((e) => e.type === "arrow" && e.endArrowhead === "triangle_outline")).toBe(true);
+    expect(scene.content.elements.some((e) => e.type === "text" && e.text === "ClassName")).toBe(true);
+    expect(scene.content.elements.some((e) => e.type === "text" && e.text === "Load balancer")).toBe(true);
+  });
+
   test("dashboard: rename, duplicate, favorite, folders, search, sort, trash, restore, delete", async () => {
     await page.goto("/documents");
     const card = (title: string) => page.getByTestId("item-card").filter({ hasText: title }).first();

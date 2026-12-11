@@ -25,13 +25,13 @@ For local development set `BETTER_AUTH_URL=http://localhost:3000` and `APP_URL=h
 
 ## Deploying to Vercel
 
-**Fastest path (Vercel + Supabase):** import the repo in Vercel, then in the project's **Storage** tab connect **Supabase** (creates the database and injects `POSTGRES_URL`, `POSTGRES_URL_NON_POOLING`, `SUPABASE_JWT_SECRET`, …) and a **Blob** store (injects `BLOB_READ_WRITE_TOKEN`), and redeploy. No variables need to be typed: the build applies migrations over the direct connection, the app uses the pooled one, the auth secret is derived from `SUPABASE_JWT_SECRET`, and the public URL comes from `VERCEL_PROJECT_PRODUCTION_URL`. Until `RESEND_API_KEY` is set, email verification is not enforced (sign-up logs users straight in); add the key to turn verification and password-reset emails on. A migration enables Row Level Security on every table so Supabase's public Data API can't read the app's data.
+**Fastest path (Vercel + Supabase):** import the repo in Vercel, then in the project's **Storage** tab connect **Supabase** (creates the database and injects `POSTGRES_URL`, `POSTGRES_URL_NON_POOLING`, `SUPABASE_JWT_SECRET`, …) and a **Blob** store (injects `BLOB_READ_WRITE_TOKEN`), and redeploy. No variables need to be typed: the build applies migrations over the direct connection, the app uses the pooled one, the auth secret is derived from `SUPABASE_JWT_SECRET`, and the public URL comes from `VERCEL_PROJECT_PRODUCTION_URL`. Until an email provider is configured (SMTP or Resend, below), email verification is not enforced (sign-up logs users straight in); add one to turn verification and password-reset emails on. A migration enables Row Level Security on every table so Supabase's public Data API can't read the app's data.
 
 Manual setup:
 
 1. **Database** — create a managed Postgres (Neon, Supabase, Vercel Marketplace…). Use the *pooled* connection string as `DATABASE_URL`.
 2. **Storage** — either add a **Vercel Blob** store to the project (this injects `BLOB_READ_WRITE_TOKEN`; the code stores objects with `access: "private"`), or create a private **Cloudflare R2** bucket and set the `R2_*` variables. Files are never served from public bucket URLs; every read goes through an authorizing route.
-3. **Email** — create a Resend API key and verify a sending domain; set `RESEND_API_KEY` and `EMAIL_FROM`.
+3. **Email** — either SMTP (`SMTP_HOST`, `SMTP_PORT` (default 465), `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`; e.g. Gmail with an app password: `smtp.gmail.com`) or Resend (`RESEND_API_KEY` + `EMAIL_FROM` on a verified domain).
 4. **Environment** — set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `APP_URL` (your production origin, e.g. `https://folio.example.com`) and `CRON_SECRET`. See `.env.example` for everything.
 5. **Deploy** — import the repo in Vercel (framework: Next.js). `vercel.json` runs `npm run vercel-build`, which generates the client, runs `prisma migrate deploy`, and builds. It also registers a daily cron (`/api/cron/cleanup`) that deletes uploads no longer referenced by any canvas, document, version or thumbnail (24-hour grace period).
 
@@ -44,7 +44,7 @@ Never commit `.env`. The Vercel filesystem is not used for anything persistent; 
 | `DATABASE_URL` | PostgreSQL connection string |
 | `BETTER_AUTH_SECRET` | Signs sessions and tokens |
 | `BETTER_AUTH_URL`, `APP_URL` | Public origin for auth callbacks and email links |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Verification & password-reset email |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` — or `RESEND_API_KEY`, `EMAIL_FROM` | Verification & password-reset email (turns verification on) |
 | `BLOB_READ_WRITE_TOKEN` **or** `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Image storage |
 | `CRON_SECRET` | Protects the cleanup cron |
 | Optional: `DATABASE_POOL_MAX`, `NEXT_PUBLIC_MAX_UPLOAD_MB`, `STORAGE_DRIVER`, `R2_ENDPOINT`, `R2_REGION` | Tuning |

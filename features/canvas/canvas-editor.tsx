@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import {
-  ArrowLeftRight, ArrowRight, Circle, Copy, Diamond, Download, Eraser, FileJson, FileUp, Grid3x3, Hand, History, ImageIcon, ImagePlus,
+  ArrowLeftRight, ArrowRight, Boxes, Circle, Copy, Diamond, Download, Eraser, FileJson, FileUp, Grid3x3, Hand, History, ImageIcon, ImagePlus,
   Magnet, Maximize, Minus, MoreHorizontal, MousePointer2, Pencil, Shapes, Share2, Square, Star, StickyNote,
   Trash2, Type, Workflow,
 } from "lucide-react";
@@ -25,6 +25,8 @@ import {
 } from "@/features/editor/editor-chrome";
 import { NOT_READY, clearBackup, readBackup, useAutosave, type LocalBackup } from "@/features/editor/use-autosave";
 import { DiagramDialog } from "@/features/canvas/diagram-dialog";
+import { SHAPE_DRAG_TYPE, ShapeLibraryPanel } from "@/features/canvas/shape-library-panel";
+import { SHAPE_LIBRARY, finalizeShape } from "@/features/canvas/shape-library";
 
 if (typeof window !== "undefined") {
   // Fonts are self-hosted under /public/excalidraw-assets (copied on install).
@@ -143,6 +145,8 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
   const [shareOpen, setShareOpen] = React.useState(false);
   const [historyOpen, setHistoryOpen] = React.useState(false);
   const [diagramOpen, setDiagramOpen] = React.useState(false);
+  const [libraryOpen, setLibraryOpen] = React.useState(false);
+  const lastInsert = React.useRef<{ base: { x: number; y: number }; n: number } | null>(null);
   const [loadingFiles, setLoadingFiles] = React.useState(Object.keys(item.content.files ?? {}).length > 0);
   const [recovery, setRecovery] = React.useState<LocalBackup | null>(null);
 
@@ -363,11 +367,12 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
     return { x: st.width / 2 / st.zoom.value - st.scrollX, y: st.height / 2 / st.zoom.value - st.scrollY };
   };
 
-  const appendElements = React.useCallback(async (skeleton: Record<string, unknown>[], center?: { x: number; y: number }) => {
+  const appendElements = React.useCallback(async (skeleton: Record<string, unknown>[], center?: { x: number; y: number }, post?: (els: El[]) => El[]) => {
     const a = apiRef.current;
     if (!a) return [];
     const { convertToExcalidrawElements, CaptureUpdateAction } = await lib();
     let els = convertToExcalidrawElements(skeleton as never, { regenerateIds: true }) as unknown as El[];
+    if (post) els = post(els);
     if (center) {
       const minX = Math.min(...els.map((e) => e.x));
       const minY = Math.min(...els.map((e) => e.y));
@@ -405,6 +410,29 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
         x += w * scale + 32;
       }
       await appendElements(skeleton, at ?? viewportCenter());
+      a.setActiveTool({ type: "selection" });
+    },
+    [appendElements],
+  );
+
+  /** Inserts a library symbol (UML / architecture / device) as one editable group. */
+  const insertShape = React.useCallback(
+    async (shapeId: string, at?: { x: number; y: number }) => {
+      const shape = SHAPE_LIBRARY.find((s) => s.id === shapeId);
+      const a = apiRef.current;
+      if (!shape || !a) return;
+      const groupId = `g${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+      let target = at;
+      if (!target) {
+        // Repeated clicks cascade instead of stacking exactly on top of each other.
+        const c = viewportCenter();
+        const last = lastInsert.current;
+        const step = last && Math.hypot(last.base.x - c.x, last.base.y - c.y) < 1 ? last.n + 1 : 0;
+        lastInsert.current = { base: c, n: step };
+        target = { x: c.x + (step % 8) * 36, y: c.y + (step % 8) * 36 };
+      }
+      await appendElements(shape.build(), target, (els) => finalizeShape(els, groupId) as El[]);
+      a.updateScene({ appState: { selectedGroupIds: { [groupId]: true } } as never });
       a.setActiveTool({ type: "selection" });
     },
     [appendElements],
@@ -472,6 +500,17 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
   // Multi-image drops (Excalidraw natively handles a single dropped image).
   const onDropCapture = React.useCallback(
     (e: React.DragEvent) => {
+      const shapeId = e.dataTransfer.getData(SHAPE_DRAG_TYPE);
+      if (shapeId) {
+        e.preventDefault();
+        e.stopPropagation();
+        const a = apiRef.current;
+        if (!a) return;
+        const st = a.getAppState();
+        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        void insertShape(shapeId, { x: (e.clientX - rect.left) / st.zoom.value - st.scrollX, y: (e.clientY - rect.top) / st.zoom.value - st.scrollY });
+        return;
+      }
       const files = Array.from(e.dataTransfer.files ?? []).filter((f) => f.type.startsWith("image/"));
       if (files.length <= 1) return;
       e.preventDefault();
@@ -483,7 +522,7 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
       const at = { x: (e.clientX - rect.left) / st.zoom.value - st.scrollX, y: (e.clientY - rect.top) / st.zoom.value - st.scrollY };
       void insertImages(files, at);
     },
-    [insertImages],
+    [insertImages, insertShape],
   );
 
   // ───────────── Export / import ─────────────
@@ -667,6 +706,9 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
               </Button>
             </MenuTrigger>
             <MenuContent align="end" className="w-56">
+              <MenuItem onSelect={() => setLibraryOpen(true)}>
+                <Boxes /> Shape library…
+              </MenuItem>
               <MenuItem onSelect={() => setDiagramOpen(true)}>
                 <Shapes /> Insert diagram…
               </MenuItem>
@@ -714,6 +756,17 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
             </React.Fragment>
           ))}
           <div className="my-1 h-px w-6 bg-border" />
+          <Tip label="Shape library (UML, architecture, devices)" side="right">
+            <button
+              aria-label="Shape library"
+              aria-pressed={libraryOpen}
+              data-testid="open-shape-library"
+              onClick={() => setLibraryOpen((v) => !v)}
+              className={cn("flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground", libraryOpen && "bg-accent-soft text-accent")}
+            >
+              <Boxes className="size-[18px]" />
+            </button>
+          </Tip>
           <Tip label="Diagram templates & Mermaid" side="right">
             <button aria-label="Insert diagram" onClick={() => setDiagramOpen(true)} className="flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
               <Shapes className="size-[18px]" />
@@ -773,6 +826,7 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
             <UploadTray uploads={uploads} onRetry={retryUpload} />
           </div>
         </div>
+        <ShapeLibraryPanel open={libraryOpen} onClose={() => setLibraryOpen(false)} onInsert={(id) => void insertShape(id)} dark={resolvedTheme === "dark"} />
       </div>
 
       <input

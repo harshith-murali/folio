@@ -130,4 +130,24 @@ test.describe("authentication", () => {
     await expect(intruder.getByTestId("not-found")).toBeVisible();
     await ctx.close();
   });
+
+  test("account deletion removes the user and their content", async ({ page }) => {
+    const email = uniqueEmail("delete");
+    await signUpAndVerify(page, email);
+    await page.getByTestId("quick-document").click();
+    await page.waitForURL(/\/doc\//);
+    const docId = page.url().split("/doc/")[1];
+    await page.goto("/settings");
+    const form = page.getByTestId("delete-account-form");
+    await form.locator("input[type=password]").fill(PASSWORD);
+    await form.locator("input:not([type=password])").fill("delete my account");
+    await form.getByRole("button", { name: "Delete account" }).click();
+    await page.waitForURL((u) => u.pathname === "/");
+    await page.goto("/sign-in");
+    await page.fill("input[name=email]", email);
+    await page.fill("input[name=password]", PASSWORD);
+    await page.click("button[type=submit]");
+    await expect(page.locator("p[role=alert]")).toBeVisible();
+    expect(await page.evaluate((id) => fetch(`/api/items/${id}/content`).then((r) => r.status), docId)).toBe(401);
+  });
 });
