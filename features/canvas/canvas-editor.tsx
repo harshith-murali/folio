@@ -6,7 +6,7 @@ import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import {
   ArrowLeftRight, ArrowRight, Boxes, Circle, Copy, Diamond, Download, Eraser, Expand, FileJson, FileUp, Grid3x3, Hand, History, ImageIcon, ImagePlus,
-  Magnet, Maximize, Minus, MoreHorizontal, MousePointer2, Pencil, Shapes, Share2, Square, Star, StickyNote,
+  Magnet, Maximize, Minus, MoreHorizontal, MousePointer2, Pencil, PenTool, Shapes, Share2, Square, Star, StickyNote,
   Shrink, Trash2, Type, Workflow,
 } from "lucide-react";
 import "@excalidraw/excalidraw/index.css";
@@ -30,6 +30,7 @@ import { SHAPE_LIBRARY, finalizeShape } from "@/features/canvas/shape-library";
 import { CanvasScrollbars } from "@/features/canvas/canvas-scrollbars";
 import { PropertiesToggle, usePropertiesHidden } from "@/features/canvas/properties-toggle";
 import { useFullscreen } from "@/features/canvas/use-fullscreen";
+import { SelectionActions } from "@/features/canvas/selection-actions";
 
 if (typeof window !== "undefined") {
   // Fonts are self-hosted under /public/excalidraw-assets (copied on install).
@@ -145,6 +146,8 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
   const [zoom, setZoom] = React.useState(1);
   const [grid, setGrid] = React.useState(!!item.content.appState?.gridModeEnabled);
   const [snap, setSnap] = React.useState(!!item.content.appState?.objectsSnapModeEnabled);
+  // Apple Pencil / stylus: in pen mode the pen draws and fingers only pan and zoom.
+  const [pen, setPen] = React.useState({ mode: false, detected: false });
   const [favorite, setFavorite] = React.useState(item.favorite);
   const [uploads, setUploads] = React.useState<{ id: string; name: string; progress: number; error?: string }[]>([]);
   const [shareOpen, setShareOpen] = React.useState(false);
@@ -314,6 +317,7 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
       lastScene.current = { elements, appState, files };
       const at = appState.activeTool.type;
       setZoom((z) => (z === appState.zoom.value ? z : appState.zoom.value));
+      setPen((p) => (p.mode === appState.penMode && p.detected === appState.penDetected ? p : { mode: appState.penMode, detected: appState.penDetected }));
 
       // Circle tool: make freshly drawn ellipses perfectly round. Checked before the tool
       // state is updated, because Excalidraw switches back to "selection" on the same change.
@@ -762,6 +766,25 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
         <nav className="flex w-12 shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-border bg-surface py-2" aria-label="Drawing tools" data-testid="tool-rail">
           {TOOLS.map((t, i) => (
             <React.Fragment key={t.id}>
+              {i === 2 ? (
+                <>
+                  <Tip label="Pen mode — Apple Pencil draws, fingers pan & zoom" side="right">
+                    <button
+                      aria-label="Pen mode"
+                      aria-pressed={pen.mode}
+                      data-testid="pen-mode"
+                      onClick={() => excalidraw?.updateScene({ appState: { penMode: !pen.mode } })}
+                      className={cn(
+                        "size-9 pointer-coarse:size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground",
+                        pen.detected ? "flex" : "hidden pointer-coarse:flex",
+                        pen.mode && "bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent",
+                      )}
+                    >
+                      <PenTool className="size-[18px]" />
+                    </button>
+                  </Tip>
+                </>
+              ) : null}
               {i === 2 || i === 12 || i === 14 ? <div className="my-1 h-px w-6 bg-border" /> : null}
               <Tip label={t.label} shortcut={t.key} side="right">
                 <button
@@ -770,7 +793,7 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
                   data-tool={t.id}
                   onClick={() => selectTool(t.id)}
                   className={cn(
-                    "flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                    "flex size-9 pointer-coarse:size-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
                     tool === t.id && "bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent",
                   )}
                 >
@@ -786,23 +809,23 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
               aria-pressed={libraryOpen}
               data-testid="open-shape-library"
               onClick={() => setLibraryOpen((v) => !v)}
-              className={cn("flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground", libraryOpen && "bg-accent-soft text-accent")}
+              className={cn("flex size-9 pointer-coarse:size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground", libraryOpen && "bg-accent-soft text-accent")}
             >
               <Boxes className="size-[18px]" />
             </button>
           </Tip>
           <Tip label="Diagram templates & Mermaid" side="right">
-            <button aria-label="Insert diagram" onClick={() => setDiagramOpen(true)} className="flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+            <button aria-label="Insert diagram" onClick={() => setDiagramOpen(true)} className="flex size-9 pointer-coarse:size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
               <Shapes className="size-[18px]" />
             </button>
           </Tip>
           <Tip label="Toggle grid" shortcut="⌘'" side="right">
-            <button aria-label="Toggle grid" aria-pressed={grid} onClick={() => setAppFlag("gridModeEnabled", !grid)} className={cn("flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground", grid && "text-accent")}>
+            <button aria-label="Toggle grid" aria-pressed={grid} onClick={() => setAppFlag("gridModeEnabled", !grid)} className={cn("flex size-9 pointer-coarse:size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground", grid && "text-accent")}>
               <Grid3x3 className="size-[18px]" />
             </button>
           </Tip>
           <Tip label="Snap to objects" side="right">
-            <button aria-label="Snap to objects" aria-pressed={snap} onClick={() => setAppFlag("objectsSnapModeEnabled", !snap)} className={cn("flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground", snap && "text-accent")}>
+            <button aria-label="Snap to objects" aria-pressed={snap} onClick={() => setAppFlag("objectsSnapModeEnabled", !snap)} className={cn("flex size-9 pointer-coarse:size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground", snap && "text-accent")}>
               <Magnet className="size-[18px]" />
             </button>
           </Tip>
@@ -823,6 +846,7 @@ export function CanvasEditor({ item }: { item: CanvasItem }) {
             autoFocus
           />
           <CanvasScrollbars api={excalidraw} />
+          <SelectionActions api={excalidraw} host={hostEl} />
           <PropertiesToggle host={hostEl} hidden={propsHidden} onHiddenChange={setPropsHidden} />
           <div className="pointer-events-none absolute bottom-16 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-2">
             {recovery ? (

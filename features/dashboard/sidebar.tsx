@@ -132,10 +132,10 @@ export function Sidebar({ user, folders }: { user: { name: string; email: string
               >
                 <Folder className="size-4 shrink-0" />
                 <span className="truncate">{f.name}</span>
-                <span className="ml-auto text-[11px] tabular-nums opacity-60 group-hover:hidden">{f.itemCount || ""}</span>
+                <span className="ml-auto text-[11px] tabular-nums opacity-60 group-hover:hidden pointer-coarse:hidden">{f.itemCount || ""}</span>
               </Link>
               <Menu>
-                <MenuTrigger className="mr-1 hidden rounded p-1 text-muted-foreground hover:text-foreground group-hover:block data-[state=open]:block" aria-label={`Folder ${f.name} actions`}>
+                <MenuTrigger className="mr-1 hidden rounded p-1 text-muted-foreground hover:text-foreground group-hover:block pointer-coarse:block data-[state=open]:block" aria-label={`Folder ${f.name} actions`}>
                   <MoreHorizontal className="size-3.5" />
                 </MenuTrigger>
                 <MenuContent align="start">

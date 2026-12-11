@@ -74,6 +74,7 @@ export function PropertiesToggle({ host, hidden, onHiddenChange }: { host: HTMLE
     hidden ? (
       <button
         type="button"
+        onMouseDown={(e) => e.preventDefault()}
         onClick={() => onHiddenChange(false)}
         className="folio-props-open pointer-events-auto flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-[12px] font-medium text-muted-foreground shadow-pop hover:text-foreground"
         aria-label="Show properties"
@@ -85,6 +86,7 @@ export function PropertiesToggle({ host, hidden, onHiddenChange }: { host: HTMLE
     ) : (
       <button
         type="button"
+        onMouseDown={(e) => e.preventDefault()}
         onClick={() => onHiddenChange(true)}
         style={{ left: Math.max(0, panelWidth - 30) }}
         className="folio-props-close pointer-events-auto absolute top-1.5 z-10 flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"

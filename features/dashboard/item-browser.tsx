@@ -275,7 +275,7 @@ export function ItemBrowser({
                 ) : (
                   <div>{Inner}</div>
                 )}
-                <div className="absolute bottom-2.5 right-2 opacity-0 transition-opacity group-hover:opacity-100 has-[[data-state=open]]:opacity-100">
+                <div className="absolute bottom-2.5 right-2 opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100 has-[[data-state=open]]:opacity-100">
                   {menu(i)}
                 </div>
               </li>

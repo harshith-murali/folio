@@ -195,33 +195,38 @@ export function CanvasScrollbars({ api }: { api: ExcalidrawImperativeAPI | null 
     <>
       <div
         ref={hTrack}
-        className={`${track} bottom-0.5 left-2 h-3 items-center`}
+        className={`${track} bottom-0.5 left-2 h-3 items-center pointer-coarse:h-5`}
         style={{ right: CORNER + 4, visibility: h ? "visible" : "hidden" }}
         onPointerDown={onTrackDown}
+        onMouseDown={keepFocus}
         data-axis="x"
         data-testid="scrollbar-x"
         aria-hidden
       >
         {h ? (
-          <div className={`${thumbCls("x")} h-1.5 group-hover/track:h-2`} style={{ width: h.size, transform: `translateX(${h.offset}px)` }} onPointerDown={onThumbDown} data-axis="x" data-testid="scrollbar-x-thumb" />
+          <div className={`${thumbCls("x")} h-1.5 group-hover/track:h-2 pointer-coarse:h-2.5`} style={{ width: h.size, transform: `translateX(${h.offset}px)` }} onPointerDown={onThumbDown} data-axis="x" data-testid="scrollbar-x-thumb" />
         ) : null}
       </div>
       <div
         ref={vTrack}
-        className={`${track} right-0.5 top-2 w-3 flex-col items-center`}
+        className={`${track} right-0.5 top-2 w-3 flex-col items-center pointer-coarse:w-5`}
         style={{ bottom: CORNER + 4, visibility: v ? "visible" : "hidden" }}
         onPointerDown={onTrackDown}
+        onMouseDown={keepFocus}
         data-axis="y"
         data-testid="scrollbar-y"
         aria-hidden
       >
         {v ? (
-          <div className={`${thumbCls("y")} w-1.5 group-hover/track:w-2`} style={{ height: v.size, transform: `translateY(${v.offset}px)` }} onPointerDown={onThumbDown} data-axis="y" data-testid="scrollbar-y-thumb" />
+          <div className={`${thumbCls("y")} w-1.5 group-hover/track:w-2 pointer-coarse:w-2.5`} style={{ height: v.size, transform: `translateY(${v.offset}px)` }} onPointerDown={onThumbDown} data-axis="y" data-testid="scrollbar-y-thumb" />
         ) : null}
       </div>
     </>
   );
 }
+
+/** Clicking a scrollbar shouldn't move keyboard focus off the canvas (it would break shortcuts). */
+const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 
 function cnThumb(active: boolean) {
   return `shrink-0 self-start rounded-full transition-[width,height,background-color] duration-100 ${
